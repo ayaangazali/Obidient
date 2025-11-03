@@ -1,0 +1,153 @@
+[
+  {
+    "name": "HIPAA Privacy Rule - Notice of Privacy Practices",
+    "description": "Covered entities must provide notice of privacy practices to patients",
+    "requirements": [
+      "Written notice provided",
+      "Description of uses and disclosures",
+      "Patient rights described",
+      "Complaint procedures",
+      "Good faith effort to obtain acknowledgment"
+    ],
+    "severity": "high"
+  },
+  {
+    "name": "HIPAA Privacy Rule - Minimum Necessary",
+    "description": "Use, disclose, or request only minimum necessary PHI",
+    "requirements": [
+      "Minimum necessary standard implemented",
+      "Role-based access controls",
+      "Limited data sets when appropriate",
+      "Regular review of access"
+    ],
+    "severity": "high"
+  },
+  {
+    "name": "HIPAA Privacy Rule - Patient Rights",
+    "description": "Patients have rights to access, amend, and request restrictions",
+    "requirements": [
+      "Access procedures established",
+      "Amendment procedures",
+      "Restriction request handling",
+      "Accounting of disclosures",
+      "Confidential communications"
+    ],
+    "severity": "medium"
+  },
+  {
+    "name": "HIPAA Security Rule - Administrative Safeguards",
+    "description": "Administrative policies and procedures to protect ePHI",
+    "requirements": [
+      "Security management process",
+      "Assigned security responsibility",
+      "Workforce security measures",
+      "Information access management",
+      "Security awareness training",
+      "Security incident procedures",
+      "Contingency planning",
+      "Business associate agreements"
+    ],
+    "severity": "critical"
+  },
+  {
+    "name": "HIPAA Security Rule - Physical Safeguards",
+    "description": "Physical measures to protect ePHI and systems",
+    "requirements": [
+      "Facility access controls",
+      "Workstation use policies",
+      "Workstation security",
+      "Device and media controls"
+    ],
+    "severity": "high"
+  },
+  {
+    "name": "HIPAA Security Rule - Technical Safeguards",
+    "description": "Technology and policies to protect ePHI",
+    "requirements": [
+      "Access controls (unique user IDs, emergency access)",
+      "Audit controls and logging",
+      "Integrity controls",
+      "Transmission security (encryption)"
+    ],
+    "severity": "critical"
+  },
+  {
+    "name": "HIPAA Breach Notification Rule",
+    "description": "Notification required for breaches of unsecured PHI",
+    "requirements": [
+      "Risk assessment process",
+      "Individual notification (60 days)",
+      "Media notification (if >500 affected)",
+      "HHS notification",
+      "Breach log maintained"
+    ],
+    "severity": "critical"
+  },
+  {
+    "name": "HIPAA Encryption Requirements",
+    "description": "Addressable encryption of ePHI at rest and in transit",
+    "requirements": [
+      "Risk assessment for encryption",
+      "Encryption or equivalent measures",
+      "Encryption of mobile devices",
+      "Secure transmission protocols"
+    ],
+    "severity": "high"
+  },
+  {
+    "name": "HIPAA Audit Controls",
+    "description": "Implement hardware, software, and procedural mechanisms to record activity",
+    "requirements": [
+      "Audit logging enabled",
+      "Regular log review",
+      "Centralized log management",
+      "Log retention policy"
+    ],
+    "severity": "high"
+  },
+  {
+    "name": "HIPAA Business Associate Agreements",
+    "description": "Written agreements with business associates handling PHI",
+    "requirements": [
+      "BAA in place before PHI sharing",
+      "Permitted uses and disclosures specified",
+      "Safeguards required",
+      "Breach reporting obligations",
+      "Termination provisions"
+    ],
+    "severity": "critical"
+  },
+  {
+    "name": "HIPAA Access Controls",
+    "description": "Implement policies and procedures to control access to ePHI",
+    "requirements": [
+      "Unique user identification",
+      "Emergency access procedures",
+      "Automatic logoff",
+      "Encryption and decryption"
+    ],
+    "severity": "critical"
+  },
+  {
+    "name": "HIPAA Training Requirements",
+    "description": "Training for all workforce members on PHI policies",
+    "requirements": [
+      "Initial training for all staff",
+      "Periodic refresher training",
+      "Training documentation",
+      "Role-specific training"
+    ],
+    "severity": "medium"
+  },
+  {
+    "name": "HIPAA Risk Assessment",
+    "description": "Regular risk assessments of ePHI security",
+    "requirements": [
+      "Comprehensive risk analysis",
+      "Risk management plan",
+      "Regular updates to assessment",
+      "Documentation of findings and remediation"
+    ],
+    "severity": "high"
+  }
+]

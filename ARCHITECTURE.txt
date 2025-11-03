@@ -1,0 +1,309 @@
+# Unsiloed AI Document Processing Architecture
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                         DOCUMENT UPLOAD FLOW                         │
+└─────────────────────────────────────────────────────────────────────┘
+
+    User Uploads PDF
+         │
+         ▼
+┌─────────────────────┐
+│ POST /documents/    │
+│ task_id + file      │
+└──────────┬──────────┘
+           │
+           ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│ 1. SAVE FILE                                                          │
+│    └─→ /uploads/{task_id}/{filename}                                 │
+└──────────┬───────────────────────────────────────────────────────────┘
+           │
+           ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│ 2. PARSE WITH UNSILOED AI                                            │
+│    unsiloed_parser.parse_document(file_path)                         │
+│    │                                                                  │
+│    ├─→ Extract raw text (PyPDF2)                                     │
+│    │                                                                  │
+│    └─→ POST /v1/parse                                                │
+│        {                                                              │
+│          "text": "raw text...",                                      │
+│          "filename": "doc.pdf",                                      │
+│          "task": "parse_to_markdown"                                 │
+│        }                                                              │
+│                                                                       │
+│    ✅ Returns: { "markdown": "...", "metadata": {...} }              │
+└──────────┬───────────────────────────────────────────────────────────┘
+           │
+           ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│ 3. EXTRACT STRUCTURED DATA WITH UNSILOED AI                          │
+│    unsiloed_parser.extract_structured_data(markdown, schema)         │
+│    │                                                                  │
+│    └─→ POST /v1/extract                                              │
+│        {                                                              │
+│          "markdown": "...",                                          │
+│          "filename": "doc.pdf",                                      │
+│          "schema": {                                                 │
+│            "company_name": "string",                                 │
+│            "revenue": "number",                                      │
+│            "fiscal_year": "string",                                  │
+│            ... (39 fields total)                                     │
+│          }                                                            │
+│        }                                                              │
+│                                                                       │
+│    ✅ Returns: {                                                     │
+│         "extraction": { "company_name": "Acme", ... },               │
+│         "confidence": 0.95                                           │
+│       }                                                               │
+└──────────┬───────────────────────────────────────────────────────────┘
+           │
+           ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│ 4. AI ANALYSIS WITH UNSILOED AI                                      │
+│    unsiloed_parser.analyze_document_with_ai(markdown, "comprehensive")│
+│    │                                                                  │
+│    └─→ POST /v1/chat/completions                                     │
+│        {                                                              │
+│          "messages": [                                               │
+│            {                                                          │
+│              "role": "system",                                       │
+│              "content": "You are an M&A analyst..."                  │
+│            },                                                         │
+│            {                                                          │
+│              "role": "user",                                         │
+│              "content": "Document: doc.pdf\n\n[markdown]..."         │
+│            }                                                          │
+│          ],                                                           │
+│          "model": "gpt-4",                                           │
+│          "temperature": 0.3,                                         │
+│          "response_format": {"type": "json_object"}                  │
+│        }                                                              │
+│                                                                       │
+│    ✅ Returns: {                                                     │
+│         "analysis": {                                                │
+│           "financial_health": "Strong...",                           │
+│           "risks": ["Customer concentration"],                       │
+│           "recommendations": ["Diversify..."]                        │
+│         }                                                             │
+│       }                                                               │
+└──────────┬───────────────────────────────────────────────────────────┘
+           │
+           ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│ 5. COMPUTE FINANCIAL METRICS                                         │
+│    pathway_client.process_ade_data(extraction_json)                  │
+│    finance_logic.analyze_financials(extraction_json)                 │
+│                                                                       │
+│    ✅ Returns metrics + insights                                     │
+└──────────┬───────────────────────────────────────────────────────────┘
+           │
+           ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│ 6. SAVE TO DATABASE                                                  │
+│    Document(                                                          │
+│      task_id,                                                         │
+│      filename,                                                        │
+│      path,                                                            │
+│      markdown,  ◄─── from parse                                      │
+│      extraction_json,  ◄─── from extract (structured data)           │
+│      meta_json: {                                                     │
+│        "parsed": true,                                               │
+│        "ai_analysis": {...},  ◄─── from AI analysis                  │
+│        "categorized": {...},                                         │
+│        "extraction_confidence": 0.95                                 │
+│      },                                                               │
+│      red_flags: [...insights + AI risks...]                          │
+│    )                                                                  │
+└──────────┬───────────────────────────────────────────────────────────┘
+           │
+           ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│ 7. INDEX FOR RAG                                                     │
+│    pathway_rag.index_document(markdown, extraction_json, metadata)   │
+└──────────┬───────────────────────────────────────────────────────────┘
+           │
+           ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│ 8. RETURN RESPONSE                                                   │
+│    {                                                                  │
+│      "id": doc_id,                                                   │
+│      "filename": "doc.pdf",                                          │
+│      "ingested": true,                                               │
+│      "extraction": {...},      ◄─── Unsiloed structured data         │
+│      "ai_analysis": {...},     ◄─── Unsiloed AI insights             │
+│      "metrics": {...},         ◄─── Computed ratios                  │
+│      "categorized_data": {...} ◄─── Organized by domain              │
+│    }                                                                  │
+└──────────────────────────────────────────────────────────────────────┘
+
+
+┌─────────────────────────────────────────────────────────────────────┐
+│                           CHAT QUERY FLOW                            │
+└─────────────────────────────────────────────────────────────────────┘
+
+    User Asks Question
+         │
+         ▼
+┌─────────────────────┐
+│ POST /chat/         │
+│ task_id + message   │
+└──────────┬──────────┘
+           │
+           ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│ 1. LOAD DOCUMENTS FROM DATABASE                                      │
+│    SELECT * FROM documents WHERE task_id = ?                         │
+│                                                                       │
+│    For each document:                                                │
+│      • Parse extraction_json  → structured_data                      │
+│      • Parse meta_json.ai_analysis → ai_analyses[]                   │
+└──────────┬───────────────────────────────────────────────────────────┘
+           │
+           ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│ 2. COMPUTE METRICS                                                   │
+│    finance_logic.analyze_financials(structured_data)                 │
+│    → metrics, insights                                               │
+└──────────┬───────────────────────────────────────────────────────────┘
+           │
+           ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│ 3. MULTI-QUERY RAG                                                   │
+│    multi_query_rag(query, task_id, structured_data, metrics)         │
+│    │                                                                  │
+│    ├─→ Decompose query into sub-queries                              │
+│    ├─→ Search indexed docs for each sub-query                        │
+│    ├─→ Retrieve relevant chunks                                      │
+│    └─→ Synthesize answer                                             │
+│                                                                       │
+│    ✅ Returns:                                                        │
+│       • answer                                                        │
+│       • sub_queries[]                                                 │
+│       • citations[]                                                   │
+└──────────┬───────────────────────────────────────────────────────────┘
+           │
+           ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│ 4. ENHANCE WITH UNSILOED AI ANALYSES                                 │
+│                                                                       │
+│    [RAG Answer]                                                      │
+│                                                                       │
+│    --- AI-Powered Insights from Unsiloed ---                         │
+│    financial-report.pdf:                                             │
+│      • financial_health: Strong growth trajectory                    │
+│      • risks: Customer concentration, working capital                │
+│      • recommendations: Diversify customer base                      │
+│                                                                       │
+│    compliance-audit.pdf:                                             │
+│      • compliance_status: Material gaps identified                   │
+│      • risk_level: high                                              │
+│      • recommendations: Appoint DPO, implement retention policy      │
+└──────────┬───────────────────────────────────────────────────────────┘
+           │
+           ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│ 5. SAVE CHAT RESPONSE                                                │
+│    ChatMessage(                                                       │
+│      task_id,                                                         │
+│      role: "assistant",                                              │
+│      content: enhanced_answer,                                       │
+│      reasoning_log: {sub_queries, insights},                         │
+│      citations: [...]                                                │
+│    )                                                                  │
+└──────────┬───────────────────────────────────────────────────────────┘
+           │
+           ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│ 6. RETURN TO USER                                                    │
+│    {                                                                  │
+│      "response": "enhanced answer with AI insights",                 │
+│      "citations": [...],                                             │
+│      "reasoning_log": {                                              │
+│        "sub_queries": [...],                                         │
+│        "insights": [...]                                             │
+│      }                                                                │
+│    }                                                                  │
+└──────────────────────────────────────────────────────────────────────┘
+
+
+┌─────────────────────────────────────────────────────────────────────┐
+│                       DATA STORAGE STRUCTURE                         │
+└─────────────────────────────────────────────────────────────────────┘
+
+Database: Document table
+┌────────────────────────────────────────────────────────────────────┐
+│ Field            │ Content                                          │
+├──────────────────┼──────────────────────────────────────────────────┤
+│ task_id          │ "demo-task-001"                                  │
+│ filename         │ "financial-report-q3.pdf"                        │
+│ path             │ "/uploads/demo-task-001/financial-report-q3.pdf" │
+│ markdown         │ "# Q3 Financial Report\n\n## Revenue..."         │
+│ extraction_json  │ {                                                │
+│                  │   "company_name": "Acme Corp",                   │
+│                  │   "revenue": 50000000,                           │
+│                  │   "fiscal_year": "2024",                         │
+│                  │   "ebitda": 14050000,                            │
+│                  │   ...                                            │
+│                  │ }                                                │
+│ meta_json        │ {                                                │
+│                  │   "parsed": true,                                │
+│                  │   "ai_analysis": {                               │
+│                  │     "financial_health": "Strong growth...",      │
+│                  │     "risks": ["Customer concentration"],         │
+│                  │     "recommendations": ["Diversify..."]          │
+│                  │   },                                             │
+│                  │   "categorized": {                               │
+│                  │     "financial": {...},                          │
+│                  │     "company": {...}                             │
+│                  │   },                                             │
+│                  │   "extraction_confidence": 0.95                  │
+│                  │ }                                                │
+│ red_flags        │ [                                                │
+│                  │   "Working capital declining 18% YoY",           │
+│                  │   "Customer concentration risk",                 │
+│                  │   "No DPO appointed"                             │
+│                  │ ]                                                │
+│ ingested         │ true                                             │
+└──────────────────┴──────────────────────────────────────────────────┘
+
+
+┌─────────────────────────────────────────────────────────────────────┐
+│                      UNSILOED AI API ENDPOINTS                       │
+└─────────────────────────────────────────────────────────────────────┘
+
+1. Parse Document
+   POST {UNSILOED_BASE_URL}/v1/parse
+   Headers: Authorization: Bearer {UNSILOED_API_KEY}
+   Body: { "text": "...", "filename": "...", "task": "parse_to_markdown" }
+   
+2. Extract Structured Data
+   POST {UNSILOED_BASE_URL}/v1/extract
+   Headers: Authorization: Bearer {UNSILOED_API_KEY}
+   Body: { "markdown": "...", "filename": "...", "schema": {...} }
+   
+3. AI Analysis
+   POST {UNSILOED_BASE_URL}/v1/chat/completions
+   Headers: Authorization: Bearer {UNSILOED_API_KEY}
+   Body: { "messages": [...], "model": "gpt-4", "temperature": 0.3 }
+
+
+┌─────────────────────────────────────────────────────────────────────┐
+│                          ERROR HANDLING                              │
+└─────────────────────────────────────────────────────────────────────┘
+
+Every Unsiloed AI call has:
+  ✅ Try-except wrapper
+  📝 Error logging
+  🔄 Fallback behavior
+  ⚠️  Never silent failures
+
+Parse fails      → Use raw text extraction
+Extract fails    → Return empty extraction + log error
+AI analyze fails → Return empty analysis + log error
+RAG fails        → Use direct Gemini answer
+
+All errors logged with:
+  logger.error("❌ API CALL FAILED: {type}: {message}")
+```

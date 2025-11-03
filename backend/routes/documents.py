@@ -4,7 +4,7 @@ import os, json, shutil
 
 from database import get_session
 from models import Document
-from services import landing_ai, pathway_client, finance_logic, pathway_rag
+from services import unsiloed_parser, pathway_client, finance_logic, pathway_rag
 from services.extraction_schema import COMPREHENSIVE_SCHEMA, categorize_extraction
 
 router = APIRouter()
@@ -27,34 +27,43 @@ async def upload_document(
     with open(file_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
 
-    # 2️⃣ ADE parse → markdown
-    parsed = landing_ai.parse_pdf(file_path)
+    # 2️⃣ Parse document with Unsiloed AI → markdown
+    parsed = await unsiloed_parser.parse_document(file_path)
     markdown = parsed.get("markdown", "")
 
-    # 3️⃣ ADE extract → structured JSON (using comprehensive 39-field schema)
-    extraction = landing_ai.extract_from_markdown(markdown, COMPREHENSIVE_SCHEMA)
-    extraction_json = extraction.get("extraction", {})
+    # 3️⃣ Extract structured data with Unsiloed AI (using comprehensive 39-field schema)
+    extraction_result = await unsiloed_parser.extract_structured_data(markdown, file.filename, COMPREHENSIVE_SCHEMA)
+    extraction_json = extraction_result.get("extraction", {})
     
     # Categorize the extraction by domain (financial, company, deal, risk, operational)
     categorized_data = categorize_extraction(extraction_json)
     
     import json
-    print("\n🚀 Raw ADE Response:", json.dumps(extraction, indent=2))
-    print("🧩 ADE Extraction JSON:", json.dumps(extraction_json, indent=2))
+    print("\n🚀 Unsiloed AI Parse Response:", json.dumps(parsed, indent=2))
+    print("🧩 Unsiloed AI Extraction JSON:", json.dumps(extraction_json, indent=2))
     print("📊 Categorized Data:", json.dumps(categorized_data, indent=2))
 
     # ---------------------------------------------------
-    # 🧩 4️⃣ Pathway pipeline: compute financial metrics
+    # 🤖 4️⃣ Get AI Analysis from Unsiloed AI
+    # ---------------------------------------------------
+    ai_analysis = await unsiloed_parser.analyze_document_with_ai(
+        markdown=markdown,
+        filename=file.filename,
+        analysis_type="comprehensive"
+    )
+
+    # ---------------------------------------------------
+    # 🧩 5️⃣ Pathway pipeline: compute financial metrics
     # ---------------------------------------------------
     metrics = pathway_client.process_ade_data(extraction_json)
 
     # ---------------------------------------------------
-    # 🧠 5️⃣ CFO logic (based on Pathway pipeline results)
+    # 🧠 6️⃣ CFO logic (based on Pathway pipeline results)
     # ---------------------------------------------------
     analysis = finance_logic.analyze_financials(extraction_json)
 
     # ---------------------------------------------------
-    # 💾 6️⃣ Save all metadata to DB
+    # 💾 7️⃣ Save all metadata to DB (including Unsiloed AI analysis)
     # ---------------------------------------------------
     doc = Document(
         task_id=task_id,
@@ -62,9 +71,14 @@ async def upload_document(
         path=file_path,
         markdown=markdown,
         extraction_json=json.dumps(extraction_json),
-        meta_json=json.dumps({"parsed": True}),
+        meta_json=json.dumps({
+            "parsed": True,
+            "ai_analysis": ai_analysis.get("analysis", {}),
+            "categorized": categorized_data,
+            "extraction_confidence": extraction_result.get("confidence", 0.0)
+        }),
         ingested=True,
-        red_flags=json.dumps(analysis["insights"])  # update key name
+        red_flags=json.dumps(analysis["insights"] + [ai_analysis.get("analysis", {}).get("risks", [])])
     )
     session.add(doc)
     session.commit()
@@ -90,7 +104,7 @@ async def upload_document(
         print(f"⚠️ RAG indexing failed (non-critical): {e}")
 
     # ---------------------------------------------------
-    # ✅ 8️⃣ Return a rich response
+    # ✅ 9️⃣ Return a rich response with Unsiloed AI data
     # ---------------------------------------------------
     return {
         "id": doc.id,
@@ -99,7 +113,9 @@ async def upload_document(
         "ingested": True,
         "metrics": metrics,
         "analysis": analysis,
-        "extraction": extraction_json
+        "extraction": extraction_json,
+        "ai_analysis": ai_analysis.get("analysis", {}),
+        "categorized_data": categorized_data
     }
 
 

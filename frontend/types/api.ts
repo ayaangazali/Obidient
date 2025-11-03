@@ -7,6 +7,21 @@ export interface Task {
   created_at: string
 }
 
+export interface Dataroom {
+  id: string
+  name: string
+  description?: string
+}
+
+export interface Message {
+  id: string
+  role: "user" | "assistant"
+  content: string
+  timestamp: string
+  sources?: Citation[]
+  metadata?: any
+}
+
 export interface CreateTaskRequest {
   name: string
 }

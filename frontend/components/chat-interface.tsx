@@ -1,357 +1,141 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useRef, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Progress } from "@/components/ui/progress"
-import { FileText, Upload, Send, AlertCircle, CheckCircle2, ExternalLink } from "lucide-react"
-import { chatApi, pollChatStatus } from "@/lib/api"
-import type { ChatAnswer, Citation, ReasoningLog, ReasoningData, ReasoningStep } from "@/types/api"
-
-interface Message {
-  id: string
-  role: "user" | "assistant"
-  content: string
-  timestamp: Date
-  reasoning?: ReasoningLog[] | ReasoningData
-  citations?: Citation[]
-}
+import { Badge } from "@/components/ui/badge"
+import { Send, FileText, Sparkles } from "lucide-react"
+import type { Message, Dataroom } from "@/types/api"
 
 interface ChatInterfaceProps {
-  selectedDataroom?: { id: string; name: string }
-  onShowDocuments: () => void
-  onShowUpload: () => void
-  onShowSummary: () => void
+  selectedDataroom?: Dataroom
+  messages: Message[]
+  onSendMessage: (content: string, analysisMode: string) => Promise<void>
+  isLoading: boolean
+  onClearChat: () => void
 }
 
-export function ChatInterface({ selectedDataroom, onShowDocuments, onShowUpload, onShowSummary }: ChatInterfaceProps) {
-  const [messages, setMessages] = useState<Message[]>([])
+export function ChatInterface({
+  selectedDataroom,
+  messages,
+  onSendMessage,
+  isLoading,
+  onClearChat,
+}: ChatInterfaceProps) {
   const [input, setInput] = useState("")
-  const [isAnalyzing, setIsAnalyzing] = useState(false)
-  const [progressStatus, setProgressStatus] = useState("")
-  const [progressPercent, setProgressPercent] = useState(0)
+  const [analysisMode, setAnalysisMode] = useState("general")
+  const scrollRef = useRef<HTMLDivElement>(null)
 
-  // Load previous chats when dataroom changes
   useEffect(() => {
-    if (!selectedDataroom) {
-      setMessages([])
-      return
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight
     }
+  }, [messages])
 
-    // Load chat history from backend
-    const loadChats = async () => {
-      try {
-        const chats = await chatApi.getAll(selectedDataroom.id)
-        const loadedMessages: Message[] = chats.map((chat) => ({
-          id: chat.chat_id,
-          role: chat.role as "user" | "assistant",
-          content: chat.response,
-          timestamp: new Date(chat.created_at || Date.now()),
-          reasoning: chat.reasoning_log,
-          citations: chat.citations,
-        }))
-        setMessages(loadedMessages)
-      } catch (error) {
-        console.error("Failed to load chat history:", error)
-        setMessages([])
-      }
-    }
-
-    loadChats()
-  }, [selectedDataroom])
-
-  const handleSend = async () => {
-    if (!input.trim() || !selectedDataroom) return
-
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      role: "user",
-      content: input,
-      timestamp: new Date(),
-    }
-
-    setMessages((prev) => [...prev, userMessage])
-    const userInput = input
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!input.trim() || isLoading) return
+    await onSendMessage(input, analysisMode)
     setInput("")
-    setIsAnalyzing(true)
-    setProgressStatus("Sending message...")
-    setProgressPercent(0)
-
-    try {
-      // Send chat message
-      const chatResponse = await chatApi.send(selectedDataroom.id, { message: userInput })
-
-      // Poll for status updates
-      await pollChatStatus(
-        selectedDataroom.id,
-        chatResponse.chat_id,
-        (status) => {
-          setProgressStatus(status.message)
-          setProgressPercent(status.progress)
-        },
-        2000,
-      )
-
-      // Fetch final answer
-      const answer = await chatApi.getAnswer(selectedDataroom.id, chatResponse.chat_id)
-
-      const assistantMessage: Message = {
-        id: chatResponse.chat_id,
-        role: "assistant",
-        content: answer.response,
-        timestamp: new Date(),
-        reasoning: answer.reasoning_log,
-        citations: answer.citations,
-      }
-
-      setMessages((prev) => [...prev, assistantMessage])
-    } catch (error) {
-      const errorMessage: Message = {
-        id: Date.now().toString(),
-        role: "assistant",
-        content: `Error: ${error instanceof Error ? error.message : "Failed to get response"}`,
-        timestamp: new Date(),
-      }
-      setMessages((prev) => [...prev, errorMessage])
-    } finally {
-      setIsAnalyzing(false)
-      setProgressStatus("")
-      setProgressPercent(0)
-    }
   }
 
-  if (!selectedDataroom) {
-    return (
-      <div className="flex-1 flex items-center justify-center bg-background">
-        <div className="text-center">
-          <Folder className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-          <h2 className="text-xl font-semibold text-foreground mb-2">No Dataroom Selected</h2>
-          <p className="text-muted-foreground">Select a dataroom from the sidebar to start analyzing</p>
-        </div>
-      </div>
-    )
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault()
+      handleSubmit(e)
+    }
   }
 
   return (
-    <div className="flex-1 flex flex-col bg-background">
-      {/* Header */}
-      <div className="border-b border-border bg-card px-6 py-4">
+    <div className="flex flex-col h-screen flex-1 bg-zinc-950">
+      <div className="border-b border-zinc-800 bg-zinc-900 px-6 py-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-foreground">{selectedDataroom.name}</h2>
-            <p className="text-sm text-muted-foreground">AI Due Diligence Agent</p>
+            <h2 className="text-lg font-semibold text-zinc-100">{selectedDataroom?.name || "Select a Data Room"}</h2>
+            <p className="text-sm text-zinc-400">{selectedDataroom?.description || "Choose a data room to start"}</p>
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={onShowDocuments} className="text-white bg-transparent">
-              <FileText className="w-4 h-4 mr-2" />
-              View Documents
-            </Button>
-            <Button variant="outline" size="sm" onClick={onShowUpload} className="text-white bg-transparent">
-              <Upload className="w-4 h-4 mr-2" />
-              Upload
-            </Button>
-          </div>
+          {messages.length > 0 && (
+            <Button onClick={onClearChat} variant="ghost" size="sm">Clear Chat</Button>
+          )}
         </div>
       </div>
 
-      {/* Messages */}
-      <ScrollArea className="flex-1 px-6 py-4">
-        <div className="max-w-3xl mx-auto space-y-6">
-          {messages.length === 0 && (
-            <div className="text-center py-12">
-              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-4">
-                <AlertCircle className="w-8 h-8 text-primary" />
-              </div>
-              <h3 className="text-lg font-semibold text-foreground mb-2">Start Your Due Diligence</h3>
-              <p className="text-muted-foreground max-w-md mx-auto">
-                Ask questions about document validity, potential red flags, compliance issues, or request a
-                comprehensive analysis of the dataroom.
-              </p>
-            </div>
-          )}
-
-          {messages.map((message) => (
-            <div key={message.id} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
-              <div
-                className={`max-w-[80%] rounded-lg px-4 py-3 ${
-                  message.role === "user" ? "bg-primary text-primary-foreground" : "bg-card border border-border"
-                }`}
-              >
-                <p className={`text-sm leading-relaxed whitespace-pre-wrap ${message.role === "user" ? "" : "text-white"}`}>{message.content}</p>
-
-                {/* Analysis Steps - Subtle collapsible sub-queries */}
-                {message.reasoning && typeof message.reasoning === 'object' && !Array.isArray(message.reasoning) && 
-                 'sub_queries' in message.reasoning && message.reasoning.sub_queries && message.reasoning.sub_queries.length > 0 && (
-                  <details className="mt-3 group">
-                    <summary className="text-xs text-white/50 hover:text-white/70 cursor-pointer transition-colors list-none flex items-center gap-1.5">
-                      <span className="text-[10px]">▸</span>
-                      <span className="group-open:hidden">Analyzed via {message.reasoning.sub_queries.length} queries</span>
-                      <span className="hidden group-open:inline">Analysis breakdown:</span>
-                    </summary>
-                    <div className="mt-2 ml-3 space-y-1.5 text-xs text-white/60">
-                      {message.reasoning.sub_queries.map((query, idx) => (
-                        <div key={idx} className="flex items-start gap-2">
-                          <span className="text-white/40 text-[10px] mt-0.5">{idx + 1}.</span>
-                          <span className="leading-relaxed">{query}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </details>
-                )}
-
-                {/* Reasoning Log - Only show insights if available and meaningful */}
-                {message.reasoning && typeof message.reasoning === 'object' && !Array.isArray(message.reasoning) && 
-                 'insights' in message.reasoning && message.reasoning.insights && message.reasoning.insights.length > 0 && (() => {
-                  const validSteps = message.reasoning.insights.filter(step => {
-                    const trimmed = step.trim();
-                    if (!trimmed || trimmed.length < 5) return false;
-                    if (trimmed.includes('No valid financial metrics')) return false;
-                    if (trimmed.includes('Could not process')) return false;
-                    // Only show reasoning if it contains actual financial metrics/insights
-                    const hasMetrics = /(\d+\.?\d*%|\d+\.\d+|ratio|margin|equity|debt|revenue|cash|profit|loss|risk|leverage|ebitda|\$|₹|€|£|⚠️|✅)/i.test(trimmed);
-                    return hasMetrics;
-                  });
-                  return validSteps.length > 0;
-                })() ? (
-                  <div className="mt-3 pt-3 border-t border-border/50">
-                    <p className="text-xs font-semibold text-white/70 mb-2">Reasoning:</p>
-                    <div className="space-y-1">
-                      {(message.reasoning as ReasoningData).insights!.filter(step => {
-                        const trimmed = step.trim();
-                        if (!trimmed) return false;
-                        const hasMetrics = /(\d+\.?\d*%|\d+\.\d+|ratio|margin|equity|debt|revenue|cash|profit|loss|risk|leverage|ebitda|\$|₹|€|£|⚠️|✅)/i.test(trimmed);
-                        return hasMetrics;
-                      }).map((step, idx) => (
-                        <div key={idx} className="text-xs text-white/90 leading-relaxed">
-                          {step}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-
-                {/* Legacy format support - array of reasoning logs */}
-                {message.reasoning && Array.isArray(message.reasoning) && message.reasoning.length > 0 && (() => {
-                  const validSteps = message.reasoning.filter((step: ReasoningLog) => {
-                    if (typeof step === 'string') {
-                      const trimmed = step.trim();
-                      if (!trimmed || trimmed.length < 5) return false;
-                      if (trimmed.includes('No valid financial metrics')) return false;
-                      if (trimmed.includes('Could not process')) return false;
-                      const hasMetrics = /(\d+\.?\d*%|\d+\.\d+|ratio|margin|equity|debt|revenue|cash|profit|loss|risk|leverage|ebitda|\$|₹|€|£|⚠️|✅)/i.test(trimmed);
-                      return hasMetrics;
-                    }
-                    return 'step' in step && 'value' in step;
-                  });
-                  return validSteps.length > 0;
-                })() ? (
-                  <div className="mt-3 pt-3 border-t border-border/50">
-                    <p className="text-xs font-semibold text-white/70 mb-2">Reasoning:</p>
-                    <div className="space-y-1">
-                      {(message.reasoning as ReasoningLog[]).filter((step: ReasoningLog) => {
-                        if (typeof step === 'string') {
-                          const trimmed = step.trim();
-                          if (!trimmed) return false;
-                          const hasMetrics = /(\d+\.?\d*%|\d+\.\d+|ratio|margin|equity|debt|revenue|cash|profit|loss|risk|leverage|ebitda|\$|₹|€|£|⚠️|✅)/i.test(trimmed);
-                          return hasMetrics;
-                        }
-                        return 'step' in step && 'value' in step;
-                      }).map((step: ReasoningLog, idx: number) => (
-                        <div key={idx} className="text-xs text-white/90 leading-relaxed">
-                          {typeof step === 'string' ? step : `• ${(step as ReasoningStep).step}: ${(step as ReasoningStep).value}`}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-
-                {/* Citations - Subtle inline display */}
-                {message.citations && message.citations.length > 0 && (
-                  <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-white/40">
-                    <span className="flex items-center gap-1">
-                      <FileText className="w-3 h-3" />
-                      <span>Sources:</span>
-                    </span>
-                    {[...new Set(message.citations.map(c => c.document))].map((doc, idx) => (
-                      <span 
-                        key={idx}
-                        className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-white/10 transition-colors border border-white/10"
-                        title={doc}
-                      >
-                        {doc.length > 25 ? `${doc.substring(0, 25)}...` : doc}
-                      </span>
-                    ))}
+      <ScrollArea className="flex-1 px-6 py-4" ref={scrollRef}>
+        {messages.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-full text-center">
+            <Sparkles className="w-12 h-12 text-zinc-600 mb-4" />
+            <h3 className="text-lg font-medium text-zinc-300 mb-2">No messages yet</h3>
+            <p className="text-sm text-zinc-500 max-w-sm">Upload documents and ask questions</p>
+          </div>
+        ) : (
+          <div className="space-y-6 max-w-4xl mx-auto">
+            {messages.map((message) => (
+              <div key={message.id} className={`flex gap-4 ${message.role === "user" ? "justify-end" : "justify-start"}`}>
+                {message.role === "assistant" && (
+                  <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center flex-shrink-0">
+                    <Sparkles className="w-4 h-4 text-white" />
                   </div>
                 )}
-
-                <p className="text-xs mt-2 opacity-70 text-white">{message.timestamp.toLocaleTimeString()}</p>
+                <div className={`max-w-[80%] ${message.role === "user" ? "bg-blue-600 text-white rounded-2xl rounded-tr-sm px-4 py-3" : "bg-zinc-900 text-zinc-100 rounded-2xl rounded-tl-sm px-4 py-3 border border-zinc-800"}`}>
+                  <p className="whitespace-pre-wrap">{message.content}</p>
+                  {message.role === "assistant" && message.sources && message.sources.length > 0 && (
+                    <div className="mt-4 pt-4 border-t border-zinc-800">
+                      <p className="text-xs text-zinc-400 mb-2 flex items-center gap-1">
+                        <FileText className="w-3 h-3" />Sources ({message.sources.length})
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {message.sources.slice(0, 3).map((source, idx) => (
+                          <Badge key={idx} variant="secondary" className="text-xs">{source.document} - {source.page}</Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <div className="text-xs text-zinc-500 mt-2">{new Date(message.timestamp).toLocaleTimeString()}</div>
+                </div>
+                {message.role === "user" && (
+                  <div className="w-8 h-8 rounded-full bg-zinc-700 flex items-center justify-center flex-shrink-0">
+                    <span className="text-sm font-medium text-white">U</span>
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
-
-          {isAnalyzing && (
-            <div className="bg-card border border-border rounded-lg p-4">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-2 h-2 bg-primary rounded-full animate-pulse" />
-                <span className="text-sm font-medium text-white">{progressStatus}</span>
+            ))}
+            {isLoading && (
+              <div className="flex gap-4 justify-start">
+                <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center">
+                  <Sparkles className="w-4 h-4 text-white" />
+                </div>
+                <div className="bg-zinc-900 rounded-2xl px-4 py-3 border border-zinc-800">
+                  <div className="flex gap-2">
+                    <div className="w-2 h-2 bg-zinc-600 rounded-full animate-bounce" />
+                    <div className="w-2 h-2 bg-zinc-600 rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
+                    <div className="w-2 h-2 bg-zinc-600 rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
+                  </div>
+                </div>
               </div>
-              <Progress value={progressPercent} className="mb-2" />
-              <p className="text-xs text-white/70">{progressPercent}% complete</p>
-            </div>
-          )}
-
-          {messages.length > 0 && !isAnalyzing && (
-            <div className="flex justify-center">
-              <Button onClick={onShowSummary} size="lg" className="gap-2">
-                <CheckCircle2 className="w-4 h-4" />
-                View Summary
-              </Button>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </ScrollArea>
 
-      {/* Input */}
-      <div className="border-t border-border bg-card px-6 py-4">
-        <div className="max-w-3xl mx-auto">
-          <div className="flex gap-3">
-            <Textarea
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault()
-                  handleSend()
-                }
-              }}
-              placeholder="Ask about document validity, red flags, compliance issues..."
-              className="min-h-[60px] resize-none text-white"
-              disabled={isAnalyzing}
-            />
-            <Button onClick={handleSend} disabled={!input.trim() || isAnalyzing} size="lg" className="px-6">
-              <Send className="w-4 h-4" />
-            </Button>
+      <div className="border-t border-zinc-800 bg-zinc-900 px-6 py-4">
+        <div className="max-w-4xl mx-auto">
+          <div className="flex gap-2 mb-3">
+            {["general", "compliance", "financial", "ratios", "yoy"].map((mode) => (
+              <Button key={mode} size="sm" variant={analysisMode === mode ? "default" : "outline"} onClick={() => setAnalysisMode(mode)}>
+                {mode.charAt(0).toUpperCase() + mode.slice(1)}
+              </Button>
+            ))}
           </div>
+          <form onSubmit={handleSubmit} className="flex gap-2">
+            <Textarea value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={handleKeyDown} placeholder={`Ask about ${selectedDataroom?.name || "documents"}...`} className="flex-1 min-h-[60px] max-h-[200px] bg-zinc-800 border-zinc-700 text-zinc-100" disabled={!selectedDataroom || isLoading} />
+            <Button type="submit" size="icon" className="h-[60px] w-[60px]" disabled={!input.trim() || isLoading}>
+              <Send className="w-5 h-5" />
+            </Button>
+          </form>
+          <p className="text-xs text-zinc-500 mt-2">Press Enter to send, Shift+Enter for new line</p>
         </div>
       </div>
     </div>
-  )
-}
-
-function Folder({ className }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
-    </svg>
   )
 }

@@ -104,25 +104,39 @@ def get_chat_result(chat_id: str, session: Session = Depends(get_session)):
 # ----------------------
 def run_agent_pipeline(chat_id: str, task_id: str, user_message: str, session: Session):
     try:
-        update_status(chat_id, "loading_data", 10, "Fetching financial data from ADE")
+        update_status(chat_id, "loading_data", 10, "Fetching data from Unsiloed AI processed documents")
 
-        # 1️⃣ Fetch all ADE JSONs from DB for this task
+        # 1️⃣ Fetch all documents with Unsiloed AI extraction data from DB for this task
         docs = session.exec(select(Document).where(Document.task_id == task_id)).all()
         if not docs:
             update_status(chat_id, "failed", 100, "No document found for this task.")
             return
 
         structured_data = {}
+        ai_analyses = []  # Store all AI analyses from Unsiloed
+        
         for d in docs:
             try:
+                # Get Unsiloed AI extracted data
                 extracted = json.loads(d.extraction_json or "{}")
                 # Normalize key casing to avoid mismatches
                 extracted = {k.lower(): v for k, v in extracted.items()}
                 structured_data.update(extracted)
+                
+                # Get Unsiloed AI analysis from meta_json
+                meta_data = json.loads(d.meta_json or "{}")
+                ai_analysis = meta_data.get("ai_analysis", {})
+                if ai_analysis:
+                    ai_analyses.append({
+                        "filename": d.filename,
+                        "analysis": ai_analysis
+                    })
+                    
             except Exception as e:
-                print(f"⚠️ Could not parse ADE JSON for {d.filename}: {e}")
+                print(f"⚠️ Could not parse Unsiloed data for {d.filename}: {e}")
 
-        print(f"🧾 Structured data sent to CFO agent: {structured_data}")
+        print(f"🧾 Structured data from Unsiloed AI: {structured_data}")
+        print(f"🤖 AI Analyses count: {len(ai_analyses)}")
 
         update_status(chat_id, "computing_metrics", 40, "Processing data through Pathway pipeline")
 
@@ -147,6 +161,18 @@ def run_agent_pipeline(chat_id: str, task_id: str, user_message: str, session: S
             sub_queries = rag_result.get("sub_queries", [])
             citations = rag_result.get("citations", [])
             rag_reasoning = rag_result.get("reasoning", "")
+            
+            # 🤖 Enhance answer with Unsiloed AI analyses
+            if ai_analyses:
+                summary += "\n\n--- AI-Powered Insights from Unsiloed ---\n"
+                for ai_doc in ai_analyses:
+                    doc_name = ai_doc["filename"]
+                    analysis = ai_doc["analysis"]
+                    if isinstance(analysis, dict):
+                        summary += f"\n{doc_name}:\n"
+                        for key, value in analysis.items():
+                            if key not in ["raw_data", "metadata"]:  # Skip noisy fields
+                                summary += f"  • {key}: {value}\n"
             
             print(f"✅ Multi-query RAG: {len(sub_queries)} sub-queries, {len(citations)} citations")
             print(f"📌 Sub-queries: {sub_queries}")
@@ -173,10 +199,10 @@ def run_agent_pipeline(chat_id: str, task_id: str, user_message: str, session: S
                     "role": "system",
                     "content": (
                         "You are a CFO assistant. Given structured financial data, computed ratios, "
-                        "write a concise but insightful summary of the company's financial health. "
-                        "Highlight key risks, leverage, liquidity, and performance insights clearly. "
-                        "CRITICAL: Output PLAIN TEXT ONLY. Do not use markdown formatting, asterisks, "
-                        "hashtags, or any special formatting. Write in normal sentences."
+                        "and AI-powered analysis from Unsiloed AI, write a concise but insightful summary "
+                        "of the company's financial health. Highlight key risks, leverage, liquidity, and "
+                        "performance insights clearly. CRITICAL: Output PLAIN TEXT ONLY. Do not use markdown "
+                        "formatting, asterisks, hashtags, or any special formatting. Write in normal sentences."
                     ),
                 },
                 {
@@ -185,7 +211,8 @@ def run_agent_pipeline(chat_id: str, task_id: str, user_message: str, session: S
                         f"User question: {user_message}\n\n"
                         f"Structured data: {json.dumps(structured_data, indent=2)}\n\n"
                         f"Computed metrics: {json.dumps(metrics, indent=2)}\n\n"
-                        f"Insights: {json.dumps(insights, indent=2)}"
+                        f"Insights: {json.dumps(insights, indent=2)}\n\n"
+                        f"AI Analyses from Unsiloed: {json.dumps(ai_analyses, indent=2)}"
                     ),
                 },
             ]

@@ -1,0 +1,131 @@
+[
+  {
+    "name": "GDPR Article 5 - Lawfulness, fairness and transparency",
+    "description": "Personal data must be processed lawfully, fairly and in a transparent manner",
+    "requirements": [
+      "Legal basis for processing",
+      "Fair processing",
+      "Transparency to data subjects"
+    ],
+    "severity": "high"
+  },
+  {
+    "name": "GDPR Article 6 - Lawful basis for processing",
+    "description": "Processing must have a lawful basis (consent, contract, legal obligation, etc.)",
+    "requirements": [
+      "Valid consent obtained",
+      "Contractual necessity documented",
+      "Legal obligation identified"
+    ],
+    "severity": "critical"
+  },
+  {
+    "name": "GDPR Article 7 - Conditions for consent",
+    "description": "Consent must be freely given, specific, informed and unambiguous",
+    "requirements": [
+      "Clear affirmative action",
+      "Withdrawable consent",
+      "Documented consent records"
+    ],
+    "severity": "high"
+  },
+  {
+    "name": "GDPR Article 13 - Information to be provided",
+    "description": "Data subjects must be informed about data collection and processing",
+    "requirements": [
+      "Identity of controller",
+      "Purposes of processing",
+      "Legal basis disclosed",
+      "Recipients of data",
+      "Retention period",
+      "Data subject rights"
+    ],
+    "severity": "high"
+  },
+  {
+    "name": "GDPR Article 15 - Right of access",
+    "description": "Data subjects have right to access their personal data",
+    "requirements": [
+      "Access mechanism exists",
+      "Copy of data provided",
+      "Response within one month"
+    ],
+    "severity": "medium"
+  },
+  {
+    "name": "GDPR Article 17 - Right to erasure",
+    "description": "Data subjects have right to have their data deleted",
+    "requirements": [
+      "Erasure process documented",
+      "Exceptions identified",
+      "Third-party notification"
+    ],
+    "severity": "high"
+  },
+  {
+    "name": "GDPR Article 25 - Data protection by design",
+    "description": "Privacy must be built into systems from the start",
+    "requirements": [
+      "Privacy by design principles",
+      "Default privacy settings",
+      "Technical measures"
+    ],
+    "severity": "medium"
+  },
+  {
+    "name": "GDPR Article 30 - Records of processing",
+    "description": "Maintain records of all processing activities",
+    "requirements": [
+      "Processing inventory",
+      "Data categories documented",
+      "Purposes documented",
+      "Recipients documented"
+    ],
+    "severity": "high"
+  },
+  {
+    "name": "GDPR Article 32 - Security of processing",
+    "description": "Implement appropriate technical and organizational security measures",
+    "requirements": [
+      "Encryption in transit",
+      "Encryption at rest",
+      "Access controls",
+      "Regular security testing",
+      "Incident response plan"
+    ],
+    "severity": "critical"
+  },
+  {
+    "name": "GDPR Article 33 - Breach notification",
+    "description": "Data breaches must be reported within 72 hours",
+    "requirements": [
+      "Breach detection mechanisms",
+      "Notification procedures",
+      "Authority notification timeline",
+      "Breach documentation"
+    ],
+    "severity": "critical"
+  },
+  {
+    "name": "GDPR Article 35 - Data Protection Impact Assessment",
+    "description": "DPIA required for high-risk processing",
+    "requirements": [
+      "DPIA process defined",
+      "Risk assessment methodology",
+      "Mitigation measures",
+      "DPO consultation"
+    ],
+    "severity": "medium"
+  },
+  {
+    "name": "GDPR Article 44-49 - International transfers",
+    "description": "Data transfers outside EU require appropriate safeguards",
+    "requirements": [
+      "Adequacy decision or safeguards",
+      "Standard contractual clauses",
+      "Transfer impact assessment",
+      "Documentation of transfers"
+    ],
+    "severity": "high"
+  }
+]
